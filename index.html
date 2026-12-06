@@ -241,9 +241,15 @@
       <h2>Ready to talk?</h2>
       <p class="lead">Tell us about your startup, portfolio or program, and we will let you know how we can help.</p>
       <form id="contact-form" novalidate>
-         <div class="h-captcha" data-captcha="true"></div>
+        <input type="hidden" name="access_key" value="0d81c059-cdac-4e93-b7f9-43786cc054d7">
+        <input type="hidden" name="subject" value="New inquiry from radicalidea.com">
+        <input type="hidden" name="from_name" value="Radical Idea website">
+        <input type="checkbox" name="botcheck" tabindex="-1" autocomplete="off" style="display:none">
         <label>Your name
           <input type="text" name="name" autocomplete="name" required>
+        </label>
+        <label>Your email
+          <input type="email" name="email" autocomplete="email" required>
         </label>
         <label>I am a(n)
           <select name="role">
@@ -257,7 +263,8 @@
         <label>How can we help?
           <textarea name="message" required></textarea>
         </label>
-        <button class="btn" type="submit">Send by email</button>
+        <div class="h-captcha" data-captcha="true"></div>
+        <button class="btn" type="submit">Send message</button>
         <p class="form-note" id="form-note" role="status"></p>
       </form>
     </div>
@@ -271,22 +278,21 @@
   </div>
 </footer>
 
+<script src="https://web3forms.com/client/script.js" async defer></script>
 <script>
-  const CONTACT_EMAIL = 'info@radicalidea.com';
-
-  // 2. Tell the CSS that JavaScript is running (so content is never hidden if JS fails).
+  // 1. Tell the CSS that JavaScript is running (so content is never hidden if JS fails).
   document.documentElement.classList.add('js');
 
-  // 3. Footer year: find an element, change its text.
+  // 2. Footer year: find an element, change its text.
   document.getElementById('yr').textContent = new Date().getFullYear();
 
-  // 4. Header shadow once the page has scrolled.
+  // 3. Header shadow once the page has scrolled.
   const header = document.querySelector('header');
   window.addEventListener('scroll', () => {
     header.classList.toggle('scrolled', window.scrollY > 10);
   }, { passive: true });
 
-  // 5. Mobile menu: toggle a class, and keep aria-expanded in sync for screen readers.
+  // 4. Mobile menu: toggle a class, and keep aria-expanded in sync for screen readers.
   const toggle = document.querySelector('.menu-toggle');
   const nav = document.getElementById('site-nav');
   toggle.addEventListener('click', () => {
@@ -300,7 +306,7 @@
     }
   });
 
-  // 6. Fade elements in as they scroll into view (IntersectionObserver).
+  // 5. Fade elements in as they scroll into view (IntersectionObserver).
   const revealItems = document.querySelectorAll('.audience > div, .steps li, section h2, .lead, .band .wrap, form');
   const revealer = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
@@ -317,7 +323,7 @@
     revealer.observe(el);
   });
 
-  // 7. Highlight the nav link for the section currently on screen.
+  // 6. Highlight the nav link for the section currently on screen.
   const links = document.querySelectorAll('nav a[href^="#"]:not(.btn)');
   const sectionObserver = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
@@ -328,28 +334,47 @@
   }, { rootMargin: '-45% 0px -50% 0px' });
   document.querySelectorAll('#who, #approach, #ip').forEach((sec) => sectionObserver.observe(sec));
 
-  // 8. Contact form: validate, then open the visitor's email app with a pre-filled message.
+  // 7. Contact form: check the fields and the human check, then send to Web3Forms.
   const form = document.getElementById('contact-form');
   const note = document.getElementById('form-note');
-  form.addEventListener('submit', (e) => {
-    e.preventDefault();                                   // stop the normal page reload
-    const data = new FormData(form);
-    const name = data.get('name').trim();
-    const message = data.get('message').trim();
+  const sendBtn = form.querySelector('button[type="submit"]');
 
-    if (!name || !message) {
-      note.textContent = 'Please add your name and a short message.';
-      note.classList.add('error');
+  function showNote(text, isError) {
+    note.textContent = text;
+    note.classList.toggle('error', isError);
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();                                   // stop the normal page reload
+    const data = new FormData(form);                      // collects every named field, including the captcha token
+
+    if (!data.get('name').trim() || !data.get('email').trim() || !data.get('message').trim()) {
+      showNote('Please fill in your name, email and a short message.', true);
       return;
     }
-    note.classList.remove('error');
+    if (!data.get('h-captcha-response')) {
+      showNote('Please complete the human check before sending.', true);
+      return;
+    }
 
-    const subject = encodeURIComponent('Inquiry from ' + name + ' (' + data.get('role') + ')');
-    const body = encodeURIComponent(message + '\n\n' + name);
-    window.location.href = 'mailto:' + CONTACT_EMAIL + '?subject=' + subject + '&body=' + body;
-    note.textContent = 'Opening your email app. If nothing happens, write to ' + CONTACT_EMAIL + '.';
+    sendBtn.disabled = true;                              // prevent double-clicks
+    showNote('Sending...', false);
+    try {
+      const res = await fetch('https://api.web3forms.com/submit', { method: 'POST', body: data });
+      const result = await res.json();                    // the service replies with JSON
+      if (result.success) {
+        form.reset();
+        if (window.hcaptcha) hcaptcha.reset();            // clear the captcha for next time
+        showNote('Thank you. Your message was sent and we will be in touch soon.', false);
+      } else {
+        showNote('Sorry, that did not go through: ' + result.message, true);
+      }
+    } catch (err) {
+      showNote('Sorry, something went wrong. Please try again in a moment.', true);
+    } finally {
+      sendBtn.disabled = false;
+    }
   });
 </script>
-<script src="https://web3forms.com/client/script.js" async defer></script>
 </body>
 </html>
