@@ -241,6 +241,7 @@
       <h2>Ready to talk?</h2>
       <p class="lead">Tell us about your startup, portfolio or program, and we will let you know how we can help.</p>
       <form id="contact-form" novalidate>
+         <div class="h-captcha" data-captcha="true"></div>
         <label>Your name
           <input type="text" name="name" autocomplete="name" required>
         </label>
@@ -349,5 +350,6 @@
     note.textContent = 'Opening your email app. If nothing happens, write to ' + CONTACT_EMAIL + '.';
   });
 </script>
+<script src="https://web3forms.com/client/script.js" async defer></script>
 </body>
 </html>
