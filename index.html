@@ -97,20 +97,40 @@
   footer { background: var(--navy); color: #9fb3c5; padding: 32px 0; font-size: .9rem; }
   footer .wrap { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
 
+  /* Interactive bits (added with JavaScript) */
+  header { transition: box-shadow .25s ease; }
+  header.scrolled { box-shadow: 0 2px 14px rgba(0,0,0,.28); }
+  nav a.active:not(.btn) { color: var(--white); box-shadow: 0 2px 0 var(--gold); }
+  .menu-toggle { display: none; background: transparent; color: var(--white); border: 1px solid #5f7a92; border-radius: 3px; padding: 8px 14px; font: inherit; font-size: .9rem; cursor: pointer; }
+  .js .reveal { opacity: 0; transform: translateY(18px); transition: opacity .6s ease, transform .6s ease; }
+  .js .reveal.visible { opacity: 1; transform: none; }
+
+  form { max-width: 560px; display: grid; gap: 18px; }
+  label { display: grid; gap: 6px; font-weight: 600; color: var(--navy); font-size: .95rem; }
+  input, select, textarea { font: inherit; font-weight: 400; color: var(--slate); padding: 11px 12px; border: 1px solid #aebdc9; border-radius: 3px; background: var(--white); width: 100%; }
+  textarea { min-height: 120px; resize: vertical; }
+  .form-note { margin: 0; font-size: .95rem; min-height: 1.4em; color: var(--teal-dark); }
+  .form-note.error { color: #b3261e; }
+
   @media (max-width: 860px) {
     .hero-grid { grid-template-columns: 1fr; gap: 40px; }
     .audience { grid-template-columns: 1fr 1fr; }
     .audience div, .audience div + div { padding: 24px 16px 16px 0; border-left: 0; border-bottom: 1px solid var(--line); }
     .hero { padding: 64px 0; }
     section { padding: 60px 0; }
-    nav a:not(.btn) { display: none; }
+    .menu-toggle { display: block; }
+    nav { display: none; position: absolute; top: 68px; left: 0; right: 0; flex-direction: column; align-items: stretch; gap: 0; background: var(--navy); border-bottom: 1px solid #25394b; padding: 8px 24px 20px; }
+    nav.open { display: flex; }
+    nav a { padding: 14px 0; border-bottom: 1px solid #25394b; }
+    nav a.btn { margin-top: 16px; text-align: center; border-bottom: 0; }
+    nav a.active:not(.btn) { box-shadow: none; }
   }
   @media (max-width: 520px) {
     .audience { grid-template-columns: 1fr; }
     .steps li { grid-template-columns: 44px 1fr; gap: 12px; }
     .hero .btn { display: block; margin: 0 0 12px; text-align: center; }
   }
-  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } .js .reveal { transition: none; } }
 </style>
 </head>
 <body>
@@ -118,7 +138,8 @@
 <header>
   <div class="wrap bar">
     <a class="brand" href="#top" aria-label="Radical Idea home"><img src="logo-banner.png" alt="Radical Idea" width="260" height="26"></a>
-    <nav aria-label="Main">
+    <button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav id="site-nav" aria-label="Main">
       <a href="#who">Who we serve</a>
       <a href="#approach">Our approach</a>
       <a href="#ip">Your IP</a>
@@ -219,7 +240,25 @@
     <div class="wrap">
       <h2>Ready to talk?</h2>
       <p class="lead">Tell us about your startup, portfolio or program, and we will let you know how we can help.</p>
-      <a class="btn" href="mailto:info@radicalidea.com">Email us</a>
+      <form id="contact-form" novalidate>
+        <label>Your name
+          <input type="text" name="name" autocomplete="name" required>
+        </label>
+        <label>I am a(n)
+          <select name="role">
+            <option>Operator</option>
+            <option>Investor</option>
+            <option>Incubator</option>
+            <option>Accelerator</option>
+            <option>Something else</option>
+          </select>
+        </label>
+        <label>How can we help?
+          <textarea name="message" required></textarea>
+        </label>
+        <button class="btn" type="submit">Send by email</button>
+        <p class="form-note" id="form-note" role="status"></p>
+      </form>
     </div>
   </section>
 </main>
@@ -231,6 +270,84 @@
   </div>
 </footer>
 
-<script>document.getElementById('yr').textContent = new Date().getFullYear();</script>
+<script>
+  const CONTACT_EMAIL = 'info@radicalidea.com';
+
+  // 2. Tell the CSS that JavaScript is running (so content is never hidden if JS fails).
+  document.documentElement.classList.add('js');
+
+  // 3. Footer year: find an element, change its text.
+  document.getElementById('yr').textContent = new Date().getFullYear();
+
+  // 4. Header shadow once the page has scrolled.
+  const header = document.querySelector('header');
+  window.addEventListener('scroll', () => {
+    header.classList.toggle('scrolled', window.scrollY > 10);
+  }, { passive: true });
+
+  // 5. Mobile menu: toggle a class, and keep aria-expanded in sync for screen readers.
+  const toggle = document.querySelector('.menu-toggle');
+  const nav = document.getElementById('site-nav');
+  toggle.addEventListener('click', () => {
+    const open = nav.classList.toggle('open');
+    toggle.setAttribute('aria-expanded', open);
+  });
+  nav.addEventListener('click', (e) => {
+    if (e.target.matches('a')) {            // close the menu after tapping a link
+      nav.classList.remove('open');
+      toggle.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  // 6. Fade elements in as they scroll into view (IntersectionObserver).
+  const revealItems = document.querySelectorAll('.audience > div, .steps li, section h2, .lead, .band .wrap, form');
+  const revealer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('visible');
+        revealer.unobserve(entry.target);   // only animate once
+      }
+    });
+  }, { threshold: 0.15 });
+
+  revealItems.forEach((el, i) => {
+    el.classList.add('reveal');
+    el.style.transitionDelay = (i % 4) * 80 + 'ms';   // small stagger
+    revealer.observe(el);
+  });
+
+  // 7. Highlight the nav link for the section currently on screen.
+  const links = document.querySelectorAll('nav a[href^="#"]:not(.btn)');
+  const sectionObserver = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        links.forEach((a) => a.classList.toggle('active', a.getAttribute('href') === '#' + entry.target.id));
+      }
+    });
+  }, { rootMargin: '-45% 0px -50% 0px' });
+  document.querySelectorAll('#who, #approach, #ip').forEach((sec) => sectionObserver.observe(sec));
+
+  // 8. Contact form: validate, then open the visitor's email app with a pre-filled message.
+  const form = document.getElementById('contact-form');
+  const note = document.getElementById('form-note');
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();                                   // stop the normal page reload
+    const data = new FormData(form);
+    const name = data.get('name').trim();
+    const message = data.get('message').trim();
+
+    if (!name || !message) {
+      note.textContent = 'Please add your name and a short message.';
+      note.classList.add('error');
+      return;
+    }
+    note.classList.remove('error');
+
+    const subject = encodeURIComponent('Inquiry from ' + name + ' (' + data.get('role') + ')');
+    const body = encodeURIComponent(message + '\n\n' + name);
+    window.location.href = 'mailto:' + CONTACT_EMAIL + '?subject=' + subject + '&body=' + body;
+    note.textContent = 'Opening your email app. If nothing happens, write to ' + CONTACT_EMAIL + '.';
+  });
+</script>
 </body>
 </html>
